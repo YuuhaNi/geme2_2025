@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>連打速度測定ゲーム</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            overflow: hidden;
+            transition: background 0.1s;
+        }
+
+        body.flash {
+            animation: screen-flash 0.15s;
+        }
+
+        @keyframes screen-flash {
+            0%, 100% { filter: brightness(1); }
+            50% { filter: brightness(1.5); }
+        }
+
+        body.shake {
+            animation: screen-shake 0.2s;
+        }
+
+        @keyframes screen-shake {
+            0%, 100% { transform: translate(0, 0); }
+            25% { transform: translate(-5px, 5px); }
+            75% { transform: translate(5px, -5px); }
+        }
+
+        .container {
+            text-align: center;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            max-width: 500px;
+            width: 90%;
+            position: relative;
+            z-index: 10;
+        }
+
+        h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+            transition: transform 0.1s;
+        }
+
+        h1.bounce {
+            animation: title-bounce 0.3s;
+        }
+
+        @keyframes title-bounce {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+        }
+
+        .subtitle {
+            font-size: 1.1em;
+            margin-bottom: 20px;
+            opacity: 0.9;
+        }
+
+        .difficulty-selector {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .difficulty-btn {
+            padding: 12px 24px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+
+        .difficulty-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-2px);
+        }
+
+        .difficulty-btn.active {
+            background: rgba(78, 205, 196, 0.5);
+            border-color: #4ecdc4;
+            box-shadow: 0 0 20px rgba(78, 205, 196, 0.5);
+        }
+
+        .difficulty-btn.easy { border-color: rgba(0, 255, 136, 0.5); }
+        .difficulty-btn.easy.active { background: rgba(0, 255, 136, 0.5); border-color: #00ff88; box-shadow: 0 0 20px rgba(0, 255, 136, 0.5); }
+        
+        .difficulty-btn.normal { border-color: rgba(78, 205, 196, 0.5); }
+        .difficulty-btn.normal.active { background: rgba(78, 205, 196, 0.5); border-color: #4ecdc4; box-shadow: 0 0 20px rgba(78, 205, 196, 0.5); }
+        
+        .difficulty-btn.hard { border-color: rgba(255, 107, 107, 0.5); }
+        .difficulty-btn.hard.active { background: rgba(255, 107, 107, 0.5); border-color: #ff6b6b; box-shadow: 0 0 20px rgba(255, 107, 107, 0.5); }
+        
+        .difficulty-btn.extreme { border-color: rgba(155, 89, 182, 0.5); }
+        .difficulty-btn.extreme.active { background: rgba(155, 89, 182, 0.5); border-color: #9b59b6; box-shadow: 0 0 20px rgba(155, 89, 182, 0.5); }
+
+        #clickButton {
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            border: none;
+            background: linear-gradient(145deg, #ff6b6b, #ee5a6f);
+            color: white;
+            font-size: 1.5em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.05s;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            margin: 20px auto;
+            position: relative;
+        }
+
+        #clickButton:hover {
+            transform: scale(1.05);
+        }
+
+        #clickButton:active {
+            transform: scale(0.9);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        #clickButton.playing {
+            background: linear-gradient(145deg, #4ecdc4, #44a8a0);
+            animation: pulse 0.3s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 10px 30px rgba(78, 205, 196, 0.5); }
+            50% { box-shadow: 0 10px 60px rgba(78, 205, 196, 1), 0 0 100px rgba(78, 205, 196, 0.5); }
+        }
+
+        .stats {
+            margin-top: 30px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .stat-box {
+            background: rgba(255, 255, 255, 0.15);
+            padding: 20px;
+            border-radius: 10px;
+            transition: transform 0.1s;
+        }
+
+        .stat-box.bump {
+            animation: stat-bump 0.2s;
+        }
+
+        @keyframes stat-bump {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.15); }
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            opacity: 0.8;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+        }
+
+        #timer {
+            font-size: 1.5em;
+            margin: 20px 0;
+            font-weight: bold;
+        }
+
+        #bestScore {
+            margin-top: 20px;
+            font-size: 1.2em;
+            padding: 15px;
+            background: rgba(255, 215, 0, 0.2);
+            border-radius: 10px;
+        }
+
+        #rankDisplay {
+            margin-top: 20px;
+            padding: 25px;
+            border-radius: 15px;
+            font-size: 1.8em;
+            font-weight: bold;
+            text-shadow: 2px 2px 8px rgba(0, 0, 0, 0.5);
+            animation: rank-appear 0.5s ease-out;
+            display: none;
+        }
+
+        @keyframes rank-appear {
+            0% {
+                transform: scale(0) rotate(-180deg);
+                opacity: 0;
+            }
+            70% {
+                transform: scale(1.2) rotate(10deg);
+            }
+            100% {
+                transform: scale(1) rotate(0deg);
+                opacity: 1;
+            }
+        }
+
+        .rank-legend {
+            margin-top: 15px;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            font-size: 0.9em;
+            text-align: left;
+        }
+
+        .rank-legend-item {
+            display: flex;
+            justify-content: space-between;
+            margin: 5px 0;
+            padding: 5px;
+        }
+
+        .particle {
+            position: fixed;
+            pointer-events: none;
+            font-size: 2em;
+            z-index: 1000;
+            animation: float-up 1s ease-out forwards;
+        }
+
+        @keyframes float-up {
+            0% {
+                transform: translateY(0) rotate(0deg) scale(1);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(-250px) rotate(720deg) scale(0);
+                opacity: 0;
+            }
+        }
+
+        .emoji-burst {
+            position: fixed;
+            pointer-events: none;
+            font-size: 4em;
+            z-index: 999;
+            animation: burst 0.5s ease-out forwards;
+        }
+
+        @keyframes burst {
+            0% {
+                transform: scale(0) rotate(0deg);
+                opacity: 1;
+            }
+            50% {
+                transform: scale(2) rotate(180deg);
+                opacity: 1;
+            }
+            100% {
+                transform: scale(0) rotate(360deg);
+                opacity: 0;
+            }
+        }
+
+        .combo-text {
+            position: fixed;
+            pointer-events: none;
+            font-size: 4em;
+            font-weight: bold;
+            color: #ffd700;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.8), 2px 2px 8px rgba(0, 0, 0, 0.5);
+            z-index: 1001;
+            animation: combo-pop 0.8s ease-out forwards;
+        }
+
+        @keyframes combo-pop {
+            0% {
+                transform: scale(0) translateY(0) rotate(-20deg);
+                opacity: 0;
+            }
+            40% {
+                transform: scale(1.5) translateY(-30px) rotate(5deg);
+                opacity: 1;
+            }
+            100% {
+                transform: scale(1) translateY(-100px) rotate(0deg);
+                opacity: 0;
+            }
+        }
+
+        .firework {
+            position: fixed;
+            pointer-events: none;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            z-index: 998;
+            box-shadow: 0 0 10px currentColor;
+        }
+
+        @keyframes firework-explode {
+            0% {
+                transform: translate(0, 0);
+                opacity: 1;
+            }
+            100% {
+                opacity: 0;
+            }
+        }
+
+        .ripple {
+            position: fixed;
+            border-radius: 50%;
+            border: 3px solid rgba(255, 255, 255, 0.6);
+            pointer-events: none;
+            z-index: 997;
+            animation: ripple-expand 0.6s ease-out forwards;
+        }
+
+        @keyframes ripple-expand {
+            0% {
+                width: 20px;
+                height: 20px;
+                opacity: 1;
+            }
+            100% {
+                width: 300px;
+                height: 300px;
+                opacity: 0;
+            }
+        }
+
+        .speed-line {
+            position: fixed;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.8), transparent);
+            pointer-events: none;
+            z-index: 996;
+            animation: speed-line-move 0.4s ease-out forwards;
+        }
+
+        @keyframes speed-line-move {
+            0% {
+                transform: translateX(-100%);
+                opacity: 1;
+            }
+            100% {
+                transform: translateX(100vw);
+                opacity: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1 id="title">⚡ 連打速度測定 ⚡</h1>
+        <p class="subtitle">10秒間でどれだけクリックできるか挑戦！</p>
+        
+        <div class="difficulty-selector">
+            <button class="difficulty-btn easy" data-difficulty="easy">😊 簡単</button>
+            <button class="difficulty-btn normal active" data-difficulty="normal">🎯 普通</button>
+            <button class="difficulty-btn hard" data-difficulty="hard">🔥 難しい</button>
+            <button class="difficulty-btn extreme" data-difficulty="extreme">💀 超絶</button>
+        </div>
+        
+        <button id="clickButton">スタート</button>
+        
+        <div id="timer">10.0秒</div>
+        
+        <div class="stats">
+            <div class="stat-box" id="statBox1">
+                <div class="stat-label">クリック数</div>
+                <div class="stat-value" id="clickCount">0</div>
+            </div>
+            <div class="stat-box" id="statBox2">
+                <div class="stat-label">クリック/秒</div>
+                <div class="stat-value" id="cps">0.0</div>
+            </div>
+        </div>
+        
+        <div class="stat-box" id="intervalBox" style="margin-top: 20px;">
+            <div class="stat-label">クリック間隔</div>
+            <div class="stat-value" id="interval">---</div>
+        </div>
+        
+        <div id="rankDisplay"></div>
+        
+        <div id="bestScore"></div>
+        
+        <div class="rank-legend">
+            <div style="text-align: center; font-weight: bold; margin-bottom: 10px;">📊 ランク基準 <span id="difficultyLabel">(普通)</span></div>
+            <div class="rank-legend-item"><span>🏆 伝説級</span><span id="rank-legend"></span></div>
+            <div class="rank-legend-item"><span>💎 超神級</span><span id="rank-super"></span></div>
+            <div class="rank-legend-item"><span>👑 神級</span><span id="rank-god"></span></div>
+            <div class="rank-legend-item"><span>⭐ 特級</span><span id="rank-special"></span></div>
+            <div class="rank-legend-item"><span>🔥 1級</span><span id="rank-1"></span></div>
+            <div class="rank-legend-item"><span>💪 2級</span><span id="rank-2"></span></div>
+            <div class="rank-legend-item"><span>⚡ 3級</span><span id="rank-3"></span></div>
+            <div class="rank-legend-item"><span>✨ 4級</span><span id="rank-4"></span></div>
+            <div class="rank-legend-item"><span>🌟 5級</span><span id="rank-5"></span></div>
+            <div class="rank-legend-item"><span>📝 初級</span><span id="rank-beginner"></span></div>
+        </div>
+    </div>
+
+    <script>
+        let clicks = 0;
+        let isPlaying = false;
+        let startTime = 0;
+        let timerInterval;
+        let lastClickTime = 0;
+        let currentDifficulty = 'normal';
+        const GAME_DURATION = 10000;
+        
+        // 難易度別の設定
+        const difficultySettings = {
+            easy: {
+                name: '簡単',
+                buttonSizeMultiplier: 1.5,
+                ranks: {
+                    legend: 100, superGod: 80, god: 65, special: 50, 
+                    rank1: 40, rank2: 32, rank3: 25, rank4: 18, rank5: 12, beginner: 0
+                }
+            },
+            normal: {
+                name: '普通',
+                buttonSizeMultiplier: 1,
+                ranks: {
+                    legend: 150, superGod: 120, god: 100, special: 80, 
+                    rank1: 60, rank2: 50, rank3: 40, rank4: 30, rank5: 20, beginner: 0
+                }
+            },
+            hard: {
+                name: '難しい',
+                buttonSizeMultiplier: 0.7,
+                ranks: {
+                    legend: 200, superGod: 160, god: 130, special: 110, 
+                    rank1: 90, rank2: 75, rank3: 60, rank4: 45, rank5: 30, beginner: 0
+                }
+            },
+            extreme: {
+                name: '超絶',
+                buttonSizeMultiplier: 0.4,
+                ranks: {
+                    legend: 300, superGod: 240, god: 200, special: 160, 
+                    rank1: 130, rank2: 110, rank3: 90, rank4: 70, rank5: 50, beginner: 0
+                }
+            }
+        };
+        
+        const button = document.getElementById('clickButton');
+        const clickCountEl = document.getElementById('clickCount');
+        const cpsEl = document.getElementById('cps');
+        const timerEl = document.getElementById('timer');
+        const bestScoreEl = document.getElementById('bestScore');
+        const intervalEl = document.getElementById('interval');
+        const intervalBox = document.getElementById('intervalBox');
+        const rankDisplay = document.getElementById('rankDisplay');
+        const title = document.getElementById('title');
+        const statBox1 = document.getElementById('statBox1');
+        const statBox2 = document.getElementById('statBox2');
+        
+        const emojis = ['💥', '⚡', '🔥', '✨', '💫', '🌟', '💪', '🚀', '⭐', '💯', '🎯', '💎', '👊'];
+        const comboEmojis = ['🔥🔥🔥', '💪💪💪', '⚡⚡⚡', '🚀🚀🚀', '👑', '💎💎💎', '💯💯💯'];
+        
+        let bestScore = localStorage.getItem('bestClickScore') || 0;
+        updateBestScore();
+        updateRankLegend();
+        
+        button.addEventListener('click', handleClick);
+        
+        // 難易度選択
+        document.querySelectorAll('.difficulty-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                if (isPlaying) return;
+                
+                document.querySelectorAll('.difficulty-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentDifficulty = btn.dataset.difficulty;
+                updateButtonSize();
+                updateRankLegend();
+            });
+        });
+        
+        function updateButtonSize() {
+            const multiplier = difficultySettings[currentDifficulty].buttonSizeMultiplier;
+            const baseSize = 200;
+            const newSize = baseSize * multiplier;
+            button.style.width = newSize + 'px';
+            button.style.height = newSize + 'px';
+            button.style.fontSize = (1.5 * multiplier) + 'em';
+        }
+        
+        function updateRankLegend() {
+            const ranks = difficultySettings[currentDifficulty].ranks;
+            document.getElementById('difficultyLabel').textContent = `(${difficultySettings[currentDifficulty].name})`;
+            document.getElementById('rank-legend').textContent = `${ranks.legend}+ クリック`;
+            document.getElementById('rank-super').textContent = `${ranks.superGod}-${ranks.legend - 1} クリック`;
+            document.getElementById('rank-god').textContent = `${ranks.god}-${ranks.superGod - 1} クリック`;
+            document.getElementById('rank-special').textContent = `${ranks.special}-${ranks.god - 1} クリック`;
+            document.getElementById('rank-1').textContent = `${ranks.rank1}-${ranks.special - 1} クリック`;
+            document.getElementById('rank-2').textContent = `${ranks.rank2}-${ranks.rank1 - 1} クリック`;
+            document.getElementById('rank-3').textContent = `${ranks.rank3}-${ranks.rank2 - 1} クリック`;
+            document.getElementById('rank-4').textContent = `${ranks.rank4}-${ranks.rank3 - 1} クリック`;
+            document.getElementById('rank-5').textContent = `${ranks.rank5}-${ranks.rank4 - 1} クリック`;
+            document.getElementById('rank-beginner').textContent = `${ranks.beginner}-${ranks.rank5 - 1} クリック`;
+        }
+        
+        function handleClick(e) {
+            if (!isPlaying) {
+                startGame();
+            }
+            
+            if (isPlaying) {
+                clicks++;
+                
+                // クリック間隔を計算
+                const currentTime = Date.now();
+                if (lastClickTime > 0) {
+                    const interval = currentTime - lastClickTime;
+                    intervalEl.textContent = interval + 'ms';
+                    
+                    // 間隔に応じて色を変更
+                    if (interval < 100) {
+                        intervalEl.style.color = '#00ff88'; // 超高速 - 緑
+                        intervalBox.style.background = 'rgba(0, 255, 136, 0.2)';
+                    } else if (interval < 200) {
+                        intervalEl.style.color = '#4ecdc4'; // 高速 - 青緑
+                        intervalBox.style.background = 'rgba(78, 205, 196, 0.2)';
+                    } else if (interval < 300) {
+                        intervalEl.style.color = '#ffd93d'; // 普通 - 黄色
+                        intervalBox.style.background = 'rgba(255, 217, 61, 0.2)';
+                    } else {
+                        intervalEl.style.color = '#ff6b6b'; // 遅い - 赤
+                        intervalBox.style.background = 'rgba(255, 107, 107, 0.2)';
+                    }
+                }
+                lastClickTime = currentTime;
+                
+                updateDisplay();
+                
+                // 画面フラッシュ
+                document.body.classList.add('flash');
+                setTimeout(() => document.body.classList.remove('flash'), 150);
+                
+                // 背景色変化
+                changeBackgroundColor();
+                
+                // パーティクルと演出
+                createParticles(e.clientX, e.clientY);
+                createEmojiBurst(e.clientX, e.clientY);
+                createRipple(e.clientX, e.clientY);
+                
+                // スピードライン
+                if (clicks % 2 === 0) {
+                    createSpeedLines();
+                }
+                
+                // 統計ボックスの揺れ
+                statBox1.classList.add('bump');
+                statBox2.classList.add('bump');
+                setTimeout(() => {
+                    statBox1.classList.remove('bump');
+                    statBox2.classList.remove('bump');
+                }, 200);
+                
+                // コンボ演出
+                if (clicks % 10 === 0) {
+                    title.classList.add('bounce');
+                    setTimeout(() => title.classList.remove('bounce'), 300);
+                    createComboText(clicks);
+                    createFireworks();
+                    document.body.classList.add('shake');
+                    setTimeout(() => document.body.classList.remove('shake'), 200);
+                }
+                
+                // メガ演出
+                if (clicks % 25 === 0) {
+                    createMassiveFireworks();
+                    for (let i = 0; i < 10; i++) {
+                        setTimeout(() => createSpeedLines(), i * 50);
+                    }
+                }
+                
+                // 超メガ演出
+                if (clicks % 50 === 0) {
+                    createUltimateCelebration();
+                }
+            }
+        }
+        
+        function changeBackgroundColor() {
+            const colors = [
+                'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
+                'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
+                'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)',
+                'linear-gradient(135deg, #fa709a 0%, #fee140 100%)'
+            ];
+            document.body.style.background = colors[Math.floor(Math.random() * colors.length)];
+        }
+        
+        function startGame() {
+            isPlaying = true;
+            clicks = 0;
+            lastClickTime = 0;
+            startTime = Date.now();
+            
+            button.textContent = 'クリック！';
+            button.classList.add('playing');
+            intervalEl.textContent = '---';
+            intervalEl.style.color = 'white';
+            intervalBox.style.background = 'rgba(255, 255, 255, 0.15)';
+            rankDisplay.style.display = 'none';
+            
+            timerInterval = setInterval(updateTimer, 10);
+            
+            setTimeout(endGame, GAME_DURATION);
+        }
+        
+        function updateTimer() {
+            const elapsed = Date.now() - startTime;
+            const remaining = Math.max(0, (GAME_DURATION - elapsed) / 1000);
+            timerEl.textContent = remaining.toFixed(1) + '秒';
+        }
+        
+        function updateDisplay() {
+            clickCountEl.textContent = clicks;
+            const elapsed = (Date.now() - startTime) / 1000;
+            const currentCPS = (clicks / elapsed).toFixed(1);
+            cpsEl.textContent = currentCPS;
+        }
+        
+        function createParticles(x, y) {
+            for (let i = 0; i < 8; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+                particle.style.left = (x + (Math.random() - 0.5) * 150) + 'px';
+                particle.style.top = (y + (Math.random() - 0.5) * 150) + 'px';
+                document.body.appendChild(particle);
+                
+                setTimeout(() => particle.remove(), 1000);
+            }
+        }
+        
+        function createEmojiBurst(x, y) {
+            const burst = document.createElement('div');
+            burst.className = 'emoji-burst';
+            burst.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+            burst.style.left = x + 'px';
+            burst.style.top = y + 'px';
+            document.body.appendChild(burst);
+            
+            setTimeout(() => burst.remove(), 500);
+        }
+        
+        function createRipple(x, y) {
+            const ripple = document.createElement('div');
+            ripple.className = 'ripple';
+            ripple.style.left = (x - 10) + 'px';
+            ripple.style.top = (y - 10) + 'px';
+            document.body.appendChild(ripple);
+            
+            setTimeout(() => ripple.remove(), 600);
+        }
+        
+        function createSpeedLines() {
+            for (let i = 0; i < 5; i++) {
+                const line = document.createElement('div');
+                line.className = 'speed-line';
+                line.style.top = (Math.random() * window.innerHeight) + 'px';
+                line.style.width = (100 + Math.random() * 200) + 'px';
+                document.body.appendChild(line);
+                
+                setTimeout(() => line.remove(), 400);
+            }
+        }
+        
+        function createComboText(count) {
+            const combo = document.createElement('div');
+            combo.className = 'combo-text';
+            combo.textContent = count + ' COMBO! ' + comboEmojis[Math.floor(Math.random() * comboEmojis.length)];
+            combo.style.left = (window.innerWidth / 2 - 200) + 'px';
+            combo.style.top = (window.innerHeight / 2 - 100) + 'px';
+            document.body.appendChild(combo);
+            
+            setTimeout(() => combo.remove(), 800);
+        }
+        
+        function createFireworks() {
+            const colors = ['#ff6b6b', '#4ecdc4', '#ffd93d', '#ff69b4', '#00ff88', '#9b59b6', '#e74c3c'];
+            const centerX = window.innerWidth / 2;
+            const centerY = window.innerHeight / 2;
+            
+            for (let i = 0; i < 40; i++) {
+                const firework = document.createElement('div');
+                firework.className = 'firework';
+                const color = colors[Math.floor(Math.random() * colors.length)];
+                firework.style.backgroundColor = color;
+                firework.style.left = centerX + 'px';
+                firework.style.top = centerY + 'px';
+                
+                const angle = (Math.PI * 2 * i) / 40;
+                const velocity = 150 + Math.random() * 100;
+                const tx = Math.cos(angle) * velocity;
+                const ty = Math.sin(angle) * velocity;
+                
+                firework.style.animation = 'firework-explode 0.8s ease-out forwards';
+                firework.style.transform = `translate(${tx}px, ${ty}px)`;
+                
+                document.body.appendChild(firework);
+                setTimeout(() => firework.remove(), 800);
+            }
+        }
+        
+        function createMassiveFireworks() {
+            for (let j = 0; j < 5; j++) {
+                setTimeout(() => {
+                    const x = 200 + Math.random() * (window.innerWidth - 400);
+                    const y = 200 + Math.random() * (window.innerHeight - 400);
+                    const colors = ['#ff6b6b', '#4ecdc4', '#ffd93d', '#ff69b4', '#00ff88', '#9b59b6'];
+                    
+                    for (let i = 0; i < 60; i++) {
+                        const firework = document.createElement('div');
+                        firework.className = 'firework';
+                        const color = colors[Math.floor(Math.random() * colors.length)];
+                        firework.style.backgroundColor = color;
+                        firework.style.left = x + 'px';
+                        firework.style.top = y + 'px';
+                        
+                        const angle = (Math.PI * 2 * i) / 60;
+                        const velocity = 100 + Math.random() * 200;
+                        const tx = Math.cos(angle) * velocity;
+                        const ty = Math.sin(angle) * velocity;
+                        
+                        firework.style.animation = 'firework-explode 1.2s ease-out forwards';
+                        firework.style.transform = `translate(${tx}px, ${ty}px)`;
+                        
+                        document.body.appendChild(firework);
+                        setTimeout(() => firework.remove(), 1200);
+                    }
+                }, j * 150);
+            }
+        }
+        
+        function createUltimateCelebration() {
+            // 画面全体で超派手な演出
+            for (let i = 0; i < 20; i++) {
+                setTimeout(() => {
+                    createMassiveFireworks();
+                    createSpeedLines();
+                    document.body.classList.add('shake');
+                    setTimeout(() => document.body.classList.remove('shake'), 200);
+                }, i * 100);
+            }
+        }
+        
+        function endGame() {
+            isPlaying = false;
+            clearInterval(timerInterval);
+            
+            button.classList.remove('playing');
+            timerEl.textContent = '終了！';
+            
+            const finalCPS = (clicks / (GAME_DURATION / 1000)).toFixed(1);
+            cpsEl.textContent = finalCPS;
+            
+            // ランク判定
+            const rank = getRank(clicks);
+            displayRank(rank);
+            
+            if (clicks > bestScore) {
+                bestScore = clicks;
+                localStorage.setItem('bestClickScore', bestScore);
+                updateBestScore();
+                button.textContent = '🎉🎉🎉 新記録！🎉🎉🎉';
+                createUltimateCelebration();
+            } else {
+                button.textContent = 'もう一度';
+                createMassiveFireworks();
+            }
+        }
+        
+        function getRank(score) {
+            const ranks = difficultySettings[currentDifficulty].ranks;
+            
+            if (score >= ranks.legend) return { name: '伝説級', emoji: '🏆', color: 'linear-gradient(135deg, #FFD700, #FFA500)', message: 'あなたは連打の伝説です！' };
+            if (score >= ranks.superGod) return { name: '超神級', emoji: '💎', color: 'linear-gradient(135deg, #00f2fe, #4facfe)', message: '人間の限界を超えています！' };
+            if (score >= ranks.god) return { name: '神級', emoji: '👑', color: 'linear-gradient(135deg, #a8edea, #fed6e3)', message: '神の領域に到達！' };
+            if (score >= ranks.special) return { name: '特級', emoji: '⭐', color: 'linear-gradient(135deg, #ffecd2, #fcb69f)', message: '特級の実力者！' };
+            if (score >= ranks.rank1) return { name: '1級', emoji: '🔥', color: 'linear-gradient(135deg, #ff9a9e, #fecfef)', message: '素晴らしい速度です！' };
+            if (score >= ranks.rank2) return { name: '2級', emoji: '💪', color: 'linear-gradient(135deg, #fbc2eb, #a6c1ee)', message: 'かなり速い！' };
+            if (score >= ranks.rank3) return { name: '3級', emoji: '⚡', color: 'linear-gradient(135deg, #fdcbf1, #e6dee9)', message: '良いペースです！' };
+            if (score >= ranks.rank4) return { name: '4級', emoji: '✨', color: 'linear-gradient(135deg, #a1c4fd, #c2e9fb)', message: '頑張りました！' };
+            if (score >= ranks.rank5) return { name: '5級', emoji: '🌟', color: 'linear-gradient(135deg, #ffecd2, #fcb69f)', message: 'もう少し！' };
+            return { name: '初級', emoji: '📝', color: 'linear-gradient(135deg, #e0c3fc, #8ec5fc)', message: '練習あるのみ！' };
+        }
+        
+        function displayRank(rank) {
+            rankDisplay.style.display = 'block';
+            rankDisplay.style.background = rank.color;
+            rankDisplay.innerHTML = `
+                ${rank.emoji} ${rank.name} ${rank.emoji}<br>
+                <div style="font-size: 0.6em; margin-top: 10px;">${rank.message}</div>
+            `;
+        }
+        
+        function updateBestScore() {
+            if (bestScore > 0) {
+                bestScoreEl.innerHTML = `🏆 ベストスコア: <strong>${bestScore}</strong>クリック (${(bestScore / 10).toFixed(1)} クリック/秒)`;
+            }
+        }
+    </script>
+</body>
+</html>
